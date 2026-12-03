@@ -1,5 +1,6 @@
 # ha-hp
 
+<!-- ha-marketplace:exclude-start -->
 [![Marketplace](https://img.shields.io/badge/Marketplace-Custom-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![Marketplace Validation](https://github.com/juju35/ha-hp/actions/workflows/hacs.yml/badge.svg)](https://github.com/juju35/ha-hp/actions/workflows/hacs.yml)
 [![Validate](https://github.com/juju35/ha-hp/actions/workflows/validate.yml/badge.svg)](https://github.com/juju35/ha-hp/actions/workflows/validate.yml)
@@ -7,6 +8,7 @@
 [![Release](https://img.shields.io/github/v/release/juju35/ha-hp)](https://github.com/juju35/ha-hp/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/juju35/ha-hp/blob/main/LICENSE)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/julienstep9)
+<!-- ha-marketplace:exclude-end -->
 
 <p align="center"><img src="https://raw.githubusercontent.com/juju35/ha-hp/main/custom_components/hp/brand/icon.png" alt="HP Printer" width="120"></p>
 
@@ -75,6 +77,7 @@ To check a printer, open `http://<printer address>/DevMgmt/ProductStatusDyn.xml`
 - Home Assistant 2025.8 or newer
 - The printer on the network, with a fixed IP address given in your router (recommended)
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### Via the Marketplace (recommended)
@@ -95,6 +98,7 @@ Or manually:
 ### Manual
 
 Copy `custom_components/hp/` to `/config/custom_components/hp/`, then restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
