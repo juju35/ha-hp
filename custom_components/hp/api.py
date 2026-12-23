@@ -99,6 +99,9 @@ UNCONDITIONAL = frozenset({STATUS})
 # A cached document is fetched in full again after this long, in case a firmware gives an ETag
 # that does not follow its content.
 CACHE_MAX_AGE = 1800.0
+# The printer's documents weigh a few KB; a scan at 1200 dpi in colour, tens of MB.
+MAX_DOCUMENT_BYTES = 5 * 1024 * 1024
+MAX_SCAN_BYTES = 300 * 1024 * 1024
 
 
 @dataclass
@@ -166,7 +169,7 @@ class HpClient:
                     raise HpUnsupportedError(f"{path}: HTTP {response.status}")
                 if response.status >= 400:
                     raise HpError(f"{path}: HTTP {response.status}")
-                body = await response.read()
+                body = await _read_limited(response, MAX_DOCUMENT_BYTES)
                 content_type = response.content_type
                 etag = response.headers.get("ETag")
                 last_modified = response.headers.get("Last-Modified")
@@ -193,12 +196,22 @@ class HpClient:
             async with self.session.request(
                 method, url, data=data, headers=headers, timeout=client_timeout, ssl=False
             ) as response:
-                body = await response.read()
+                body = await _read_limited(response, MAX_SCAN_BYTES)
                 return response.status, dict(response.headers), body
         except (TimeoutError, aiohttp.ClientConnectionError, OSError) as err:
             raise HpConnectionError(f"{method} {path}: {err.__class__.__name__} {err}".strip()) from err
         except aiohttp.ClientError as err:
             raise HpError(f"{method} {path}: {err}") from err
+
+
+async def _read_limited(response: aiohttp.ClientResponse, limit: int) -> bytes:
+    """Read an answer, given up past the limit rather than filling the memory."""
+    body = bytearray()
+    async for chunk in response.content.iter_chunked(1 << 16):
+        body.extend(chunk)
+        if len(body) > limit:
+            raise HpError(f"{response.url.path}: answer larger than {limit // (1024 * 1024)} MB")
+    return bytes(body)
 
 
 def _parse_body(path: str, body: bytes, content_type: str) -> Element | dict[str, Any]:

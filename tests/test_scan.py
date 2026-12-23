@@ -494,3 +494,33 @@ async def test_poll_keeps_a_scan_finished_meanwhile(
     assert coordinator.data["status"] == "processing"
     assert coordinator.data["last_scan"] == last
     assert [f["file"] for f in coordinator.data["scan_files"]] == ["/media/hp/x.pdf"]
+
+
+async def test_a_scan_is_for_who_scanned_it(
+    hass: HomeAssistant, printer: FakePrinter, entry: MockConfigEntry, hass_client, hass_admin_user, hass_read_only_user
+) -> None:
+    """The files of a scan go to who asked for it and to the administrators, nobody else."""
+    await _setup(hass, entry)
+
+    async def scan(user, **data) -> dict:
+        printer.pages = [JPEG_1]
+        return await hass.services.async_call(
+            DOMAIN, "scan", data, blocking=True, return_response=True, context=Context(user_id=user and user.id)
+        )
+
+    client = await hass_client()
+    hass_admin_user.groups = []
+    for owner in (hass_read_only_user, None):
+        response = await scan(owner, filename="private")
+        assert (await client.get(response["download_paths"][0])).status == HTTPStatus.FORBIDDEN
+        assert Path(response["files"][0]).exists()
+    assert "user_id" not in hass.states.get(f"sensor.{P}_last_scan").attributes
+
+    # A page is not added to the document of someone else, but it is to one's own.
+    other = await scan(hass_read_only_user, filename="mine", append=True)
+    assert other["pages"] == 1 and other["files"] != response["files"]
+    more = await scan(hass_read_only_user, append=True)
+    assert more["pages"] == 2 and more["files"] == other["files"]
+
+    mine = await scan(hass_admin_user, filename="letter")
+    assert (await client.get(mine["download_paths"][0])).status == HTTPStatus.OK

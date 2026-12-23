@@ -1,9 +1,10 @@
 """Download of the last scan's files.
 
 Home Assistant's media view only serves audio, video and images: a PDF in the media folder is
-answered 404. This view serves the files of a printer's last scan (and only those), to an
-authenticated user or a signed link, then deletes each file once it is fully sent: a scan
-downloaded leaves nothing behind, and an interrupted download keeps its file.
+answered 404. This view serves the files of a printer's last scan (and only those) to the user who
+scanned and to the administrators, signed in or through a link signed for them, then deletes each
+file once it is fully sent: a scan downloaded leaves nothing behind, and an interrupted download
+keeps its file.
 """
 
 from __future__ import annotations
@@ -11,9 +12,10 @@ from __future__ import annotations
 import mimetypes
 from http import HTTPStatus
 from pathlib import Path
+from typing import Any
 
 from aiohttp import web
-from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http import KEY_HASS_USER, HomeAssistantView
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.http import KEY_HASS
 
@@ -39,6 +41,14 @@ def media_ids(hass: HomeAssistant, files: list[str]) -> list[str]:
     return ids
 
 
+async def async_may_read(hass: HomeAssistant, last_scan: dict[str, Any], user_id: str | None) -> bool:
+    """Whether a user may read the last scan: an administrator, or who scanned it. Automations have no user."""
+    if user_id is None or user_id == last_scan.get("user_id"):
+        return True
+    user = await hass.auth.async_get_user(user_id)
+    return user is not None and user.is_admin
+
+
 class HpScanView(HomeAssistantView):
     """Serves a file of a printer's last scan as an attachment."""
 
@@ -52,7 +62,10 @@ class HpScanView(HomeAssistantView):
         entry = hass.config_entries.async_get_entry(entry_id)
         if entry is None or entry.domain != DOMAIN or not hasattr(entry, "runtime_data"):
             return web.Response(status=HTTPStatus.NOT_FOUND)
-        files = (entry.runtime_data.data.get("last_scan") or {}).get("files", [])
+        last_scan = entry.runtime_data.data.get("last_scan") or {}
+        if not await async_may_read(hass, last_scan, request[KEY_HASS_USER].id):
+            return web.Response(status=HTTPStatus.FORBIDDEN)
+        files = last_scan.get("files", [])
         if not index.isdigit() or int(index) >= len(files):
             return web.Response(status=HTTPStatus.NOT_FOUND)
         path = Path(files[int(index)])
