@@ -19,7 +19,7 @@ from .const import DOMAIN, LOGGER
 from .coordinator import HpConfigEntry, HpCoordinator
 from .document import DocumentError, build_pdf, jpeg_to_png, page_from_jpeg, read_pdf
 from .escl import COLOR_MODES, EXTENSIONS, FORMATS, PAGE_SIZES, SOURCES, ScanError, ScanResult, ScanSettings, async_scan
-from .http import download_path, media_ids
+from .http import async_may_read, download_path, media_ids
 
 EVENT_SCAN_COMPLETED = "hp_scan_completed"
 SERVICE_SCAN = "scan"
@@ -74,6 +74,7 @@ def async_register_services(hass: HomeAssistant) -> None:
             directory=call.data.get(ATTR_DIRECTORY),
             filename=call.data.get(ATTR_FILENAME),
             append=call.data[ATTR_APPEND],
+            user_id=call.context.user_id,
         )
         return result if call.return_response else None
 
@@ -111,8 +112,12 @@ async def async_scan_to_files(
     directory: str | None = None,
     filename: str | None = None,
     append: bool = False,
+    user_id: str | None = None,
 ) -> dict[str, Any]:
-    """Scan, save the documents and return what was saved."""
+    """Scan, save the documents and return what was saved.
+
+    The user who asked for the scan is kept with it: its files are theirs to download (and the administrators').
+    """
     capabilities = coordinator.data.get("scanner")
     if not capabilities:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_scanner")
@@ -144,7 +149,9 @@ async def async_scan_to_files(
     now = dt_util.now()
     stem = filename or now.strftime("scan_%Y%m%d_%H%M%S")
     last = coordinator.data.get("last_scan") or {}
-    append_to = last["files"][0] if append and last.get("format") == "pdf" and last.get("files") else None
+    # A page is only added to a document of the same user: another one's stays closed to them.
+    own = await async_may_read(hass, last, user_id)
+    append_to = last["files"][0] if append and own and last.get("format") == "pdf" and last.get("files") else None
     try:
         files, pages = await hass.async_add_executor_job(
             _save, folder, stem, settings.format, result, settings.resolution, append_to
@@ -162,7 +169,10 @@ async def async_scan_to_files(
         "download_paths": [download_path(coordinator.config_entry.entry_id, i) for i in range(len(files))],
         "pages": pages,
     }
-    coordinator.async_set_scan({"time": now.isoformat(), **result_data}, {"time": now.isoformat(), "file": files[0]})
+    owner = last.get("user_id") if append_to is not None and files == [append_to] else user_id
+    coordinator.async_set_scan(
+        {"time": now.isoformat(), **result_data, "user_id": owner}, {"time": now.isoformat(), "file": files[0]}
+    )
     hass.bus.async_fire(EVENT_SCAN_COMPLETED, {"device_id": _device_id(hass, coordinator), **result_data})
     return result_data
 

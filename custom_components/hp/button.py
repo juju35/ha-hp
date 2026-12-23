@@ -50,7 +50,9 @@ class HpScanButton(HpEntity, ButtonEntity):
     async def async_press(self) -> None:
         """Scan and save the documents."""
         settings = self.coordinator.scan_settings
+        user_id = self._context.user_id if self._context else None
         if self.entity_description is ADD_PAGE:
-            await async_scan_to_files(self.hass, self.coordinator, replace(settings, format="pdf"), append=True)
+            settings = replace(settings, format="pdf")
+            await async_scan_to_files(self.hass, self.coordinator, settings, append=True, user_id=user_id)
         else:
-            await async_scan_to_files(self.hass, self.coordinator, settings)
+            await async_scan_to_files(self.hass, self.coordinator, settings, user_id=user_id)

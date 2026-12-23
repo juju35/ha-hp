@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- The files of a scan are downloaded by the user who scanned, or by an administrator. A scan started by an automation is for the administrators. **Add a page** adds to one's own document only.
+- An answer of the printer larger than expected is given up instead of filling the memory.
+
 ## 1.3.0 - 2026-12-13
 
 ### Features

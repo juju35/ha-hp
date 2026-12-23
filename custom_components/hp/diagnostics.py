@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 
 from .coordinator import HpConfigEntry
 
-TO_REDACT = {CONF_HOST, "serial_number"}
+TO_REDACT = {CONF_HOST, "serial_number", "user_id"}
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: HpConfigEntry) -> dict[str, Any]:

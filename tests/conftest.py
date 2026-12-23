@@ -57,6 +57,13 @@ class FakeResponse:
         self.headers = CIMultiDict(headers or {})
         self.content_type = self.headers.get("Content-Type", "text/xml").split(";")[0]
 
+    @property
+    def content(self) -> FakeResponse:
+        return self
+
+    async def iter_chunked(self, _size: int):
+        yield await self.read()
+
     async def read(self) -> bytes:
         return self._body
 
