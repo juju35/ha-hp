@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.1 - 2026-12-24
 
 ### Fixes
 - The files of a scan are downloaded by the user who scanned, or by an administrator. A scan started by an automation is for the administrators. **Add a page** adds to one's own document only.
